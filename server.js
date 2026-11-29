@@ -4,7 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const Cache = require('./lib/cache');
-const { STAT_DEFS, MATCH, currentSeason, seasonLabel } = require('./lib/stats');
+const { STAT_DEFS, MATCH, SQUAD_COLS, currentSeason, seasonLabel } = require('./lib/stats');
 const DemoProvider = require('./lib/providers/demo');
 const ApiFootballProvider = require('./lib/providers/apiFootball');
 const FplProvider = require('./lib/providers/fpl');
@@ -87,6 +87,7 @@ const routes = [
       seasonLabel: seasonLabel(provider.season),
       stats: provider.statDefs || STAT_DEFS,
       match: provider.match || MATCH,
+      squadCols: provider.squadCols || SQUAD_COLS,
       careerNote: provider.careerNote || null,
     }),
   ],

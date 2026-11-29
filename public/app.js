@@ -162,6 +162,7 @@ function teamSummaryHtml(r) {
 function squadHtml(squad, teamId) {
   if (!squad.length) return '<div class="loading">No squad listed for this club yet.</div>';
   const hasNums = squad.some((p) => p.number != null);
+  const cols = META.squadCols || [];
   const groups = POS_ORDER.map((pos) => [pos, squad.filter((p) => p.position === pos)]);
   const other = squad.filter((p) => !POS_ORDER.includes(p.position));
   if (other.length) groups.push(['Other', other]);
@@ -171,13 +172,13 @@ function squadHtml(squad, teamId) {
       // Most starts first; minutes then name break ties.
       list.sort((x, y) => (y.starts || 0) - (x.starts || 0) || (y.minutes || 0) - (x.minutes || 0) || x.name.localeCompare(y.name));
       return `<div class="group">
-        <h3><span>${esc(POS_PLURAL[pos] || pos)} <span class="muted">${list.length}</span></span><span>Starts</span></h3>
+        <h3 class="cols"><span>${esc(POS_PLURAL[pos] || pos)} <span class="muted">${list.length}</span></span>${cols.map((c) => `<span class="c" title="${esc(c.title || c.label)}">${esc(c.label)}</span>`).join('')}</h3>
         <div class="players">${list
           .map(
             (p) => `<button class="player" data-id="${p.id}" data-team="${teamId}">
               ${flagHtml(p)}
               <span class="nm">${hasNums ? `<span class="no">${p.number ?? ''}</span>` : ''}${esc(p.name)}</span>
-              <span class="st">${p.starts ?? '–'}</span>
+              ${cols.map((c) => `<span class="c">${p[c.key] == null ? '–' : fmtVal(p[c.key], c.decimals)}</span>`).join('')}
             </button>`
           )
           .join('')}</div></div>`;
@@ -214,21 +215,29 @@ function playerHtml(p) {
   const defs = META.stats.filter((d) => !d.gkOnly || isGK);
   const M = META.match;
 
-  const stats = defs
-    .map((d) => {
-      const v = s[d.key];
-      const shown = fmtVal(v, d.decimals ?? (d.key === 'rating' ? 2 : 0));
-      let rank = '';
-      if (d.rank) {
-        const r = p.ranks?.[d.key];
-        if (r && r.rank) {
-          const pct = r.of > 1 ? Math.round((1 - (r.rank - 1) / (r.of - 1)) * 100) : 100;
-          rank = `<div class="r"><b>${ordinal(r.rank)}</b> of ${r.of}</div><div class="bar"><span style="width:${pct}%"></span></div>`;
-        } else {
-          rank = `<div class="r">${d.minApps && s.appearances ? `Needs ${d.minApps} apps to rank` : 'Not ranked'}</div><div class="bar"></div>`;
-        }
-      }
-      return `<div class="stat"><div class="k">${esc(d.label)}</div><div class="v">${shown}</div>${rank}</div>`;
+  // Each ranked stat gets a tier from how the player compares with others in
+  // his position; the list runs from his best area to his weakest.
+  const posName = (POS_PLURAL[p.position] || 'players').toLowerCase();
+  const tierOf = (pct) => (pct == null ? 'none' : pct >= 67 ? 'good' : pct >= 34 ? 'mid' : 'bad');
+  const statRows = defs.map((d, i) => {
+    const r = d.rank ? p.ranks?.[d.key] : null;
+    const pct = r && r.rank ? r.posPct : null;
+    return { d, i, r, pct, tier: tierOf(pct) };
+  });
+  statRows.sort((x, y) => (y.pct ?? -1) - (x.pct ?? -1) || x.i - y.i);
+  const stats = statRows
+    .map(({ d, r, pct, tier }) => {
+      const shown = fmtVal(s[d.key], d.decimals ?? (d.key === 'rating' ? 2 : 0));
+      let sub = '';
+      if (r && r.rank) sub = `<b>${ordinal(r.rank)}</b> of ${r.of} in the league`;
+      else if (d.rank && d.minApps && s.appearances) sub = `Needs ${d.minApps} apps to rank`;
+      else if (d.rank && s.minutes > 0) sub = 'Not ranked';
+      const tip = pct != null ? `Better than ${pct}% of ${posName}` : '';
+      return `<div class="srow t-${tier}" ${tip ? `title="${esc(tip)}"` : ''}>
+        <div class="sk">${esc(d.label)}${sub ? `<div class="sr">${sub}</div>` : ''}</div>
+        <div class="sbar">${pct != null ? `<span style="width:${Math.max(pct, 3)}%"></span>` : ''}</div>
+        <div class="sv">${shown}</div>
+      </div>`;
     })
     .join('');
 
@@ -289,8 +298,14 @@ function playerHtml(p) {
 
     <div class="section">
       <h3>${esc(META.seasonLabel)} Premier League</h3>
-      <div class="statgrid">${stats}</div>
-      <div class="note">Ranks are against every player who has played in the league this season${isGK ? ' (goalkeeping stats: goalkeepers only)' : ''}. Tied players share a rank.</div>
+      ${s.minutes > 0 ? '' : `<div class="muted" style="margin-bottom:8px">Hasn’t played in the league this season yet, so there’s nothing to rank.</div>`}
+      <div class="legend-tiers" ${s.minutes > 0 ? '' : 'hidden'}>
+        <span class="t-good"><i></i>Top third of ${esc(posName)}</span>
+        <span class="t-mid"><i></i>Middle third</span>
+        <span class="t-bad"><i></i>Bottom third</span>
+      </div>
+      <div class="statlist">${stats}</div>
+      <div class="note">Colours and order compare ${esc(p.name)} with other ${esc(posName)}; the bar shows the share of them he’s ahead of. The rank under each stat is against every player in the league${isGK ? ' (goalkeeping stats: goalkeepers only)' : ''}. Tied players share a rank.</div>
     </div>
 
     <div class="section">

@@ -2,8 +2,8 @@
 
 A minimal site for learning and following the Premier League.
 
-- **Squads**: pick one club, or two side by side. Each club shows its table position and record (points, played, W/D/L, goal difference, last five results). Players are listed by position, most starts first, with a flag for their nationality. Click a player to see:
-  - their season stats, each ranked against every other player in the league
+- **Squads**: pick one club, or two side by side. Each club shows its table position and record (points, played, W/D/L, goal difference, last five results). Players are listed by position, most starts first, with a flag for their nationality and their starts, goals, assists and average FPL points per game. Click a player to see:
+  - their season stats as a list, best area first. Each stat is coloured green, orange or red by whether the player is in the top, middle or bottom third of players in his position, and shows his rank in the whole league
   - a match-by-match table with minutes, goals, assists and a rating for every game
   - the clubs they have played for
 - **Table**: the current league table with recent form. Click a club to open its squad.

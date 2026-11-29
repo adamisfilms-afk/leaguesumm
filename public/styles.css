@@ -7,6 +7,9 @@
   --muted: #6d6d6d;
   --faint: #9a9a9a;
   --ink: #2a2a2a;
+  --good: #2f8a4a;
+  --mid: #c47a12;
+  --bad: #c0443a;
   --radius: 6px;
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -22,6 +25,9 @@
     --muted: #a0a0a0;
     --faint: #707070;
     --ink: #dcdcdc;
+    --good: #5fc27a;
+    --mid: #e3a24a;
+    --bad: #ec7468;
     color-scheme: dark;
   }
 }
@@ -100,8 +106,10 @@ select:focus-visible, button:focus-visible, a:focus-visible, .player:focus-visib
 .squads.single { max-width: 640px; margin: 0 auto; }
 .group { margin-bottom: 20px; }
 .group h3 {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(4, var(--col));
+  gap: 0 6px;
+  align-items: end;
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
@@ -113,9 +121,9 @@ select:focus-visible, button:focus-visible, a:focus-visible, .player:focus-visib
 .players { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
 .player {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  grid-template-columns: 20px minmax(0, 1fr) repeat(4, var(--col));
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   width: 100%;
   text-align: left;
   padding: 9px 12px;
@@ -128,7 +136,12 @@ select:focus-visible, button:focus-visible, a:focus-visible, .player:focus-visib
 .player:hover { background: var(--surface-2); }
 .player .nm { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .player .no { display: inline-block; min-width: 24px; font: 600 12px/1 var(--mono); color: var(--muted); }
-.player .st { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 24px; text-align: right; }
+.squads { --col: 44px; }
+.group h3 .c, .player .c { text-align: right; font-variant-numeric: tabular-nums; }
+.player .c { color: var(--muted); }
+.player .c:nth-of-type(n) { white-space: nowrap; }
+.player .nm { padding-left: 8px; }
+.group h3 .c { cursor: help; }
 .flag { display: inline-block; width: 20px; height: 14px; border-radius: 2px; object-fit: cover; vertical-align: -2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
 .flag.none { box-shadow: none; font-size: 9px; line-height: 14px; color: var(--muted); text-align: center; }
 span.flag:empty { box-shadow: none; }
@@ -284,4 +297,34 @@ dialog::backdrop { background: rgba(20, 20, 20, 0.45); }
 @media (max-width: 760px) {
   .ts-pos { flex: 1; }
   .ts-rec { order: 3; flex-basis: 100%; gap: 4px 12px; }
+}
+
+/* ---------- player stat list ---------- */
+.statlist { background: var(--surface); border-radius: var(--radius); overflow: hidden; }
+.srow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 160px 72px;
+  align-items: center;
+  gap: 16px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.srow:last-child { border-bottom: 0; }
+.srow .sk { font-weight: 500; }
+.srow .sr { font-size: 11px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+.srow .sr b { color: var(--text); font-weight: 600; }
+.srow .sbar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.srow .sbar span { display: block; height: 100%; border-radius: 3px; background: var(--tier); }
+.srow .sv { text-align: right; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--tier, var(--text)); }
+.srow.t-none .sbar { background: transparent; }
+.srow.t-none .sv { color: var(--text); }
+.t-good { --tier: var(--good); }
+.t-mid { --tier: var(--mid); }
+.t-bad { --tier: var(--bad); }
+.legend-tiers { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+.legend-tiers i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tier); margin-right: 6px; }
+@media (max-width: 760px) {
+  .srow { grid-template-columns: minmax(0, 1fr) 64px 56px; gap: 10px; padding: 9px 12px; }
+  .squads { --col: 34px; }
+  .group h3 { letter-spacing: 0.02em; }
 }
