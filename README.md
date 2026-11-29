@@ -23,38 +23,41 @@ Then open http://localhost:4400. If that port is busy the server moves to the ne
 
 ## Data
 
-The site has two data sources:
+Choose the source with `DATA_SOURCE` in a `.env` file next to `server.js`:
 
-| Mode | When | What you get |
+| `DATA_SOURCE` | Key needed | What you get |
 | --- | --- | --- |
-| **Sample data** | no API key set | Real club names with **made-up** players, results and stats, labelled "Sample data" in the header. The season follows the real calendar: matches whose kickoff has passed count as played. |
-| **Live data** | `API_FOOTBALL_KEY` set | Real squads, stats, ratings, fixtures and career history from [API-Football](https://www.api-football.com/). |
+| `fpl` (default) | none | **The current season**, from the official Fantasy Premier League API. |
+| `api-football` | `API_FOOTBALL_KEY` | [API-Football](https://www.api-football.com/): shirt numbers, shots, passes, 0–10 match ratings and full career history. The free plan only covers past seasons (set `SEASON=2024`, for example). |
+| `demo` | none | Real club names with **made-up** players and results, labelled "Sample data". |
 
-To use live data, get a key from API-Football, then either export it or put it in a `.env` file next to `server.js`:
+### FPL (default)
+
+Covers squads, positions, nationality, age and this season's stats, including expected goals and defensive stats. Every stat is ranked against the whole league. It also has the match-by-match log, past Premier League seasons, fixtures and the table, which is worked out from results.
+
+FPL has no shirt numbers, shots, passes, previous clubs or 0–10 match ratings. The match log uses **BPS** (FPL's bonus points system, which scores each player's whole performance in a match) as the rating.
+
+**Optional: official table.** The table worked out from results is wrong only when a club has a points deduction. For the official one, get a free key at https://www.football-data.org/client/register and add it to `.env`:
 
 ```
+FOOTBALL_DATA_KEY=your-key-here
+```
+
+If that request ever fails, the site falls back to the table worked out from results.
+
+FPL data is cached for 5–15 minutes, so stats update shortly after each match.
+
+### API-Football
+
+```
+DATA_SOURCE=api-football
 API_FOOTBALL_KEY=your-key-here
-# optional: the season's start year, e.g. 2026 for 2026/27 (defaults to the current season)
-SEASON=2026
+SEASON=2024
 ```
 
-The key stays on the server and is never sent to the browser.
+Responses are cached in `.cache/`. Table and fixtures are cached for 10 minutes, squads for 12 hours, and league-wide stats for 6 hours (about 40 requests). Finished match stats are kept for good. The first player you open from a club fetches that club's finished matches, one request each.
 
-### API usage
-
-Responses are cached in memory and in `.cache/` so you don't use up your quota:
-
-| Data | Cached for |
-| --- | --- |
-| Table, fixtures | 10 minutes |
-| Squads | 12 hours |
-| Every league player's season stats (used for the rankings, ~40 requests) | 6 hours |
-| Player stats from a finished match | for good |
-| Career history | 7 days |
-
-The first time a player modal opens for a club, it fetches that club's finished matches one request each. After that the whole squad loads from the cache. The league-wide stats used for rankings start downloading when the server starts.
-
-API-Football's free plan has a small daily allowance and may not cover the current season. A paid plan works best for live data. If the per-minute limit is hit, the server waits for it to reset rather than failing.
+All keys stay on the server and are never sent to the browser.
 
 ## Layout
 
@@ -63,6 +66,7 @@ server.js                    static files + JSON API (/api/...)
 lib/stats.js                 stat list, league ranking, season helpers
 lib/cache.js                 memory + disk cache
 lib/providers/demo.js        generated sample season
+lib/providers/fpl.js         live data from FPL (+ football-data.org table)
 lib/providers/apiFootball.js live data from API-Football
 public/                      the front end (plain HTML, CSS, JS)
 ```

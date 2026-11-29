@@ -151,8 +151,8 @@ function squadHtml(squad, teamId) {
       return `<div class="group"><h3>${esc(POS_PLURAL[pos] || pos)} <span class="muted">${list.length}</span></h3>
         <div class="players">${list
           .map(
-            (p) => `<button class="player" data-id="${p.id}" data-team="${teamId}">
-              <span class="no">${p.number ?? '–'}</span>
+            (p) => `<button class="player ${p.number == null ? 'nonum' : ''}" data-id="${p.id}" data-team="${teamId}">
+              ${p.number == null ? '' : `<span class="no">${p.number}</span>`}
               <span><div class="nm">${esc(p.name)}</div>
               <div class="sub">${esc(p.position || '')}${p.nationality ? ' · ' + esc(p.nationality) : ''}</div></span>
             </button>`
@@ -180,15 +180,21 @@ modal.addEventListener('click', (e) => {
   if (e.target === modal || e.target.closest('[data-close]')) modal.close();
 });
 
+function fmtVal(v, decimals) {
+  if (v == null || v === '') return '–';
+  return decimals ? Number(v).toFixed(decimals) : Number(v).toLocaleString();
+}
+
 function playerHtml(p) {
   const isGK = p.position === 'Goalkeeper';
   const s = p.stats || {};
   const defs = META.stats.filter((d) => !d.gkOnly || isGK);
+  const M = META.match;
 
   const stats = defs
     .map((d) => {
       const v = s[d.key];
-      const shown = v == null ? '–' : d.key === 'rating' ? Number(v).toFixed(2) : v.toLocaleString();
+      const shown = fmtVal(v, d.decimals ?? (d.key === 'rating' ? 2 : 0));
       let rank = '';
       if (d.rank) {
         const r = p.ranks?.[d.key];
@@ -203,18 +209,20 @@ function playerHtml(p) {
     })
     .join('');
 
+  const extra = M.extra.filter((c) => (c.gk ? isGK : c.outfield ? !isGK : true));
   const rows = (p.matches || [])
     .map((m) => {
       const dnp = !m.played;
-      const rating = m.rating != null ? `<b class="${m.rating >= 7.5 ? 'hi' : ''}">${m.rating.toFixed(1)}</b>` : '–';
+      const rv = m[M.rating.key];
+      const rating = rv != null ? `<b class="${rv >= M.rating.highlight ? 'hi' : ''}">${fmtVal(rv, M.rating.decimals)}</b>` : '–';
       return `<tr class="${dnp ? 'dnp' : ''}">
-        <td class="l">${fmtShort(m.date)}</td>
-        <td class="l"><span class="res ${m.result}">${m.result}</span>${m.home ? '' : '@ '}${esc(m.opponent)}</td>
+        <td class="l">${m.date ? fmtShort(m.date) : ''}</td>
+        <td class="l">${m.result ? `<span class="res ${m.result}">${m.result}</span>` : ''}${m.home ? '' : '@ '}${esc(m.opponent)}</td>
         <td>${esc(m.score)}</td>
         <td>${dnp ? 'Did not play' : m.minutes + '′' + (m.substitute ? ' <span class="muted">sub</span>' : '')}</td>
         <td>${dnp ? '' : m.goals || 0}</td>
         <td>${dnp ? '' : m.assists || 0}</td>
-        <td class="hide-sm">${dnp ? '' : isGK ? m.saves || 0 : m.shots || 0}</td>
+        ${extra.map((c) => `<td class="hide-sm">${dnp ? '' : fmtVal(m[c.key] || 0, c.decimals)}</td>`).join('')}
         <td class="hide-sm">${dnp ? '' : (m.yellow ? '<i class="yc" title="Yellow card"></i>' : '') + (m.red ? '<i class="rc" title="Red card"></i>' : '')}</td>
         <td class="rating">${dnp ? '' : rating}</td>
       </tr>`;
@@ -224,17 +232,20 @@ function playerHtml(p) {
   const career = (p.career || [])
     .map((c, i) => {
       const current = i === 0 && c.to >= META.season;
-      const yrs = current ? `${c.from} – now` : c.from === c.to ? `${c.from}` : `${c.from} – ${c.to}`;
+      const since = c.joined ? new Date(c.joined).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) : c.from;
+      const yrs = current ? `${since} – now` : c.from === c.to ? `${c.from}` : `${c.from} – ${c.to}`;
       return `<li class="${i === 0 ? 'now' : ''}"><span>${esc(c.team)}${c.loan ? ' <span class="muted">(loan)</span>' : ''}</span><span class="yrs">${yrs}</span></li>`;
     })
     .join('');
 
-  const facts = [
-    p.team?.name,
-    p.position,
-    p.nationality,
-    p.age != null ? `Age ${p.age}` : null,
-  ].filter(Boolean);
+  const past = (p.pastSeasons || [])
+    .map(
+      (x) => `<tr><td class="l">${esc(x.season)}</td><td>${x.minutes.toLocaleString()}</td><td>${x.goals}</td><td>${x.assists}</td>
+        <td class="hide-sm">${isGK ? x.saves : x.cleanSheets}</td><td>${x.points}</td></tr>`
+    )
+    .join('');
+
+  const facts = [p.team?.name, p.position, p.nationality, p.age != null ? `Age ${p.age}` : null].filter(Boolean);
 
   return `
     <div class="pm-head">
@@ -243,6 +254,7 @@ function playerHtml(p) {
       <div class="pm-title">
         <h2 id="pm-name">${esc(p.fullName || p.name)}</h2>
         <div class="pm-facts">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+        ${p.news ? `<div class="pm-news">${esc(p.news)}</div>` : ''}
       </div>
       ${closeBtn()}
     </div>
@@ -250,19 +262,25 @@ function playerHtml(p) {
     <div class="section">
       <h3>${esc(META.seasonLabel)} Premier League</h3>
       <div class="statgrid">${stats}</div>
-      <div class="note">Ranks are against every player who has played in the league this season${isGK ? ' (saves: goalkeepers only)' : ''}. Tied players share a rank.</div>
+      <div class="note">Ranks are against every player who has played in the league this season${isGK ? ' (goalkeeping stats: goalkeepers only)' : ''}. Tied players share a rank.</div>
     </div>
 
     <div class="section">
       <h3>Match by match</h3>
       ${rows ? `<div class="card scroll"><table class="matches">
-        <thead><tr><th class="l">Date</th><th class="l">Opponent</th><th>Score</th><th>Min</th><th>G</th><th>A</th><th class="hide-sm">${isGK ? 'Saves' : 'Shots'}</th><th class="hide-sm">Cards</th><th>Rating</th></tr></thead>
-        <tbody>${rows}</tbody></table></div>` : '<div class="muted">No matches played yet.</div>'}
+        <thead><tr><th class="l">Date</th><th class="l">Opponent</th><th>Score</th><th>Min</th><th>G</th><th>A</th>
+        ${extra.map((c) => `<th class="hide-sm">${esc(c.label)}</th>`).join('')}<th class="hide-sm">Cards</th><th>${esc(M.rating.label)}</th></tr></thead>
+        <tbody>${rows}</tbody></table></div>
+        ${M.ratingNote ? `<div class="note">${esc(M.ratingNote)}</div>` : ''}` : '<div class="muted">No matches played yet.</div>'}
     </div>
 
     <div class="section">
       <h3>Career</h3>
       ${career ? `<ul class="career">${career}</ul>` : '<div class="muted">No career history available.</div>'}
+      ${past ? `<div class="card scroll" style="margin-top:8px"><table>
+        <thead><tr><th class="l">Previous PL seasons</th><th>Min</th><th>G</th><th>A</th><th class="hide-sm">${isGK ? 'Saves' : 'CS'}</th><th>FPL pts</th></tr></thead>
+        <tbody>${past}</tbody></table></div>` : ''}
+      ${META.careerNote ? `<div class="note">${esc(META.careerNote)}</div>` : ''}
     </div>`;
 }
 
@@ -325,7 +343,7 @@ async function renderFixtures() {
       : fixtures.filter((f) => f.round === round);
     const days = new Map();
     for (const f of list) {
-      const d = new Date(f.date).toDateString();
+      const d = f.date ? new Date(f.date).toDateString() : 'tbc';
       if (!days.has(d)) days.set(d, []);
       days.get(d).push(f);
     }
@@ -344,7 +362,7 @@ async function renderFixtures() {
       </div>
       ${[...days.values()]
         .map(
-          (ms) => `<div class="day"><h3>${fmtDay(ms[0].date)}</h3>${ms.map((f) => matchHtml(f, !!team)).join('')}</div>`
+          (ms) => `<div class="day"><h3>${ms[0].date ? fmtDay(ms[0].date) : 'Date to be confirmed'}</h3>${ms.map((f) => matchHtml(f, !!team)).join('')}</div>`
         )
         .join('') || '<div class="loading">No fixtures.</div>'}</div>`;
   }
@@ -374,8 +392,8 @@ function matchHtml(f, showRound) {
   let mid;
   if (hasScore && (done || live)) {
     mid = `<span class="score">${f.homeGoals} – ${f.awayGoals}</span><span class="state">${live ? (f.elapsed ? f.elapsed + '′' : 'Live') : 'FT'}</span>`;
-  } else if (f.status === 'postponed') {
-    mid = `<span class="time">P–P</span><span class="state">Postponed</span>`;
+  } else if (f.status === 'postponed' || !f.date) {
+    mid = `<span class="time">TBC</span>`;
   } else {
     mid = `<span class="time">${fmtTime(f.date)}</span>`;
   }
@@ -394,6 +412,7 @@ function matchHtml(f, showRound) {
     META = await api('/meta');
     $('#season').textContent = META.seasonLabel;
     $('#source-tag').hidden = META.provider !== 'demo';
+    document.querySelector('.brand').title = 'Data: ' + META.source;
     if (META.provider === 'demo') $('#source-tag').title = 'Made-up players and results. Add an API-Football key for live data.';
   } catch (err) {
     return failed(err);

@@ -4,9 +4,10 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const Cache = require('./lib/cache');
-const { STAT_DEFS, currentSeason, seasonLabel } = require('./lib/stats');
+const { STAT_DEFS, MATCH, currentSeason, seasonLabel } = require('./lib/stats');
 const DemoProvider = require('./lib/providers/demo');
 const ApiFootballProvider = require('./lib/providers/apiFootball');
+const FplProvider = require('./lib/providers/fpl');
 
 // Load a .env file if there is one (KEY=value per line), without a dependency.
 try {
@@ -17,13 +18,28 @@ try {
 } catch {}
 
 const PORT = Number(process.env.PORT) || 4400;
-const SEASON = Number(process.env.SEASON) || currentSeason();
-const KEY = process.env.API_FOOTBALL_KEY;
 const PUBLIC = path.join(__dirname, 'public');
+const cache = new Cache(path.join(__dirname, '.cache'));
 
-const provider = KEY
-  ? new ApiFootballProvider({ key: KEY, season: SEASON, cache: new Cache(path.join(__dirname, '.cache')) })
-  : new DemoProvider({ season: SEASON });
+// Data source: DATA_SOURCE=fpl (default) | api-football | demo
+const SOURCE = (process.env.DATA_SOURCE || 'fpl').toLowerCase();
+let provider;
+if (SOURCE === 'demo') {
+  provider = new DemoProvider({ season: Number(process.env.SEASON) || currentSeason() });
+} else if (SOURCE === 'api-football') {
+  if (!process.env.API_FOOTBALL_KEY) throw new Error('DATA_SOURCE=api-football needs API_FOOTBALL_KEY');
+  provider = new ApiFootballProvider({ key: process.env.API_FOOTBALL_KEY, season: Number(process.env.SEASON) || currentSeason(), cache });
+} else if (SOURCE === 'fpl') {
+  // FPL always serves the current season, so SEASON doesn't apply.
+  provider = new FplProvider({ season: currentSeason(), cache, footballDataKey: process.env.FOOTBALL_DATA_KEY });
+} else {
+  throw new Error(`Unknown DATA_SOURCE "${SOURCE}" (use fpl, api-football or demo)`);
+}
+const SOURCE_LABEL = {
+  fpl: `Fantasy Premier League${process.env.FOOTBALL_DATA_KEY ? ' + football-data.org table' : ''}`,
+  'api-football': 'API-Football',
+  demo: 'sample data (made up)',
+}[provider.name];
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
@@ -33,7 +49,18 @@ function send(res, status, body, type = 'application/json; charset=utf-8') {
 }
 
 const routes = [
-  [/^\/api\/meta$/, () => ({ provider: provider.name, season: SEASON, seasonLabel: seasonLabel(SEASON), stats: STAT_DEFS })],
+  [
+    /^\/api\/meta$/,
+    () => ({
+      provider: provider.name,
+      source: SOURCE_LABEL,
+      season: provider.season,
+      seasonLabel: seasonLabel(provider.season),
+      stats: provider.statDefs || STAT_DEFS,
+      match: provider.match || MATCH,
+      careerNote: provider.careerNote || null,
+    }),
+  ],
   [/^\/api\/teams$/, () => provider.getTeams()],
   [/^\/api\/teams\/(\d+)\/squad$/, (m) => provider.getSquad(m[1])],
   [/^\/api\/players\/(\d+)$/, (m, q) => provider.getPlayer(m[1], q.get('team'))],
@@ -80,7 +107,7 @@ server.on('error', (err) => {
 });
 server.on('listening', () => {
   console.log(`Premier League companion on http://localhost:${server.address().port}`);
-  console.log(`Season ${seasonLabel(SEASON)} · data: ${KEY ? 'API-Football (live)' : 'sample data (set API_FOOTBALL_KEY for live data)'}`);
+  console.log(`Season ${seasonLabel(provider.season)} · data: ${SOURCE_LABEL}`);
   provider.warm();
 });
 server.listen(port);
