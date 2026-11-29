@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Premier League</title>
+  <meta name="description" content="Premier League squads, player stats, table and fixtures.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23333' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="brand-name">Premier League</span>
+      <span class="season" id="season"></span>
+      <span class="tag" id="source-tag" hidden>Sample data</span>
+    </div>
+    <nav class="tabs" role="tablist">
+      <a href="#/squads" data-tab="squads" role="tab">Squads</a>
+      <a href="#/table" data-tab="table" role="tab">Table</a>
+      <a href="#/fixtures" data-tab="fixtures" role="tab">Fixtures</a>
+    </nav>
+  </header>
+
+  <main id="view" aria-live="polite"></main>
+
+  <dialog id="player-modal" aria-labelledby="pm-name">
+    <div class="modal-inner" id="player-body"></div>
+  </dialog>
+
+  <script src="/app.js"></script>
+</body>
+</html>
