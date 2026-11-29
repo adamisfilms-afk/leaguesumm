@@ -19,7 +19,7 @@ Needs Node 18 or newer. There are no dependencies to install.
 npm start
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:4400. If that port is busy the server moves to the next free one (4401, 4402, …) and prints the address it used. To choose a port yourself, set `PORT`, e.g. `PORT=8123 npm start`.
 
 ## Data
 

@@ -16,7 +16,7 @@ try {
   }
 } catch {}
 
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 4400;
 const SEASON = Number(process.env.SEASON) || currentSeason();
 const KEY = process.env.API_FOOTBALL_KEY;
 const PUBLIC = path.join(__dirname, 'public');
@@ -68,8 +68,19 @@ const server = http.createServer(async (req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Premier League companion on http://localhost:${PORT}`);
+// If the port is taken, try the next one (up to 10 times).
+let port = PORT;
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE' && port < PORT + 10) {
+    console.log(`Port ${port} is in use, trying ${port + 1}…`);
+    server.listen(++port);
+  } else {
+    throw err;
+  }
+});
+server.on('listening', () => {
+  console.log(`Premier League companion on http://localhost:${server.address().port}`);
   console.log(`Season ${seasonLabel(SEASON)} · data: ${KEY ? 'API-Football (live)' : 'sample data (set API_FOOTBALL_KEY for live data)'}`);
   provider.warm();
 });
+server.listen(port);
