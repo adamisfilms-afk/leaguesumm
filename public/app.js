@@ -108,8 +108,9 @@ async function renderSquads(arg) {
   async function fill(pane, teamId, head) {
     pane.innerHTML = head() + '<div class="loading">Loading squad…</div>';
     try {
-      const squad = await api(`/teams/${teamId}/squad`);
-      pane.innerHTML = head() + squadHtml(squad, teamId);
+      const [squad, table] = await Promise.all([api(`/teams/${teamId}/squad`), api('/standings').catch(() => null)]);
+      const row = table && table.find((r) => String(r.team.id) === String(teamId));
+      pane.innerHTML = head() + (row ? teamSummaryHtml(row) : '') + squadHtml(squad, teamId);
     } catch (err) {
       pane.innerHTML = head() + `<div class="error">${esc(err.message)}</div>`;
     }
@@ -139,6 +140,25 @@ async function renderSquads(arg) {
   refresh();
 }
 
+function flagHtml(p) {
+  if (!p.nationality) return '<span class="flag"></span>';
+  if (!p.flag) return `<span class="flag none" title="${esc(p.nationality)}">${esc(p.nationality.slice(0, 3).toUpperCase())}</span>`;
+  return `<img class="flag" src="/flags/${esc(p.flag)}.svg" alt="${esc(p.nationality)}" title="${esc(p.nationality)}" loading="lazy" width="20" height="14">`;
+}
+
+function teamSummaryHtml(r) {
+  return `<div class="team-sum">
+    <div class="ts-pos"><span class="big">${ordinal(r.rank)}</span><span class="muted">in the table</span></div>
+    <div class="ts-rec">
+      <span><b>${r.points}</b> pts</span>
+      <span>${r.played} played</span>
+      <span>${r.won}W ${r.drawn}D ${r.lost}L</span>
+      <span>GD ${r.gd > 0 ? '+' + r.gd : r.gd}</span>
+    </div>
+    ${r.form && r.form.length ? `<span class="form" title="Last ${r.form.length} results, oldest first">${r.form.map((f) => `<i class="${f}">${f}</i>`).join('')}</span>` : ''}
+  </div>`;
+}
+
 function squadHtml(squad, teamId) {
   if (!squad.length) return '<div class="loading">No squad listed for this club yet.</div>';
   const groups = POS_ORDER.map((pos) => [pos, squad.filter((p) => p.position === pos)]);
@@ -147,14 +167,16 @@ function squadHtml(squad, teamId) {
   return groups
     .filter(([, list]) => list.length)
     .map(([pos, list]) => {
-      list.sort((x, y) => (x.number ?? 999) - (y.number ?? 999) || x.name.localeCompare(y.name));
-      return `<div class="group"><h3>${esc(POS_PLURAL[pos] || pos)} <span class="muted">${list.length}</span></h3>
+      // Most starts first; minutes then name break ties.
+      list.sort((x, y) => (y.starts || 0) - (x.starts || 0) || (y.minutes || 0) - (x.minutes || 0) || x.name.localeCompare(y.name));
+      return `<div class="group">
+        <h3><span>${esc(POS_PLURAL[pos] || pos)} <span class="muted">${list.length}</span></span><span>Starts</span></h3>
         <div class="players">${list
           .map(
-            (p) => `<button class="player ${p.number == null ? 'nonum' : ''}" data-id="${p.id}" data-team="${teamId}">
-              ${p.number == null ? '' : `<span class="no">${p.number}</span>`}
-              <span><div class="nm">${esc(p.name)}</div>
-              <div class="sub">${esc(p.position || '')}${p.nationality ? ' · ' + esc(p.nationality) : ''}</div></span>
+            (p) => `<button class="player" data-id="${p.id}" data-team="${teamId}">
+              ${flagHtml(p)}
+              <span class="nm">${p.number != null ? `<span class="no">${p.number}</span>` : ''}${esc(p.name)}</span>
+              <span class="st">${p.starts ?? '–'}</span>
             </button>`
           )
           .join('')}</div></div>`;
@@ -245,7 +267,12 @@ function playerHtml(p) {
     )
     .join('');
 
-  const facts = [p.team?.name, p.position, p.nationality, p.age != null ? `Age ${p.age}` : null].filter(Boolean);
+  const facts = [
+    esc(p.team?.name),
+    esc(p.position),
+    p.nationality ? `${flagHtml(p)} ${esc(p.nationality)}` : null,
+    p.age != null ? `Age ${p.age}` : null,
+  ].filter(Boolean);
 
   return `
     <div class="pm-head">
@@ -253,7 +280,7 @@ function playerHtml(p) {
       ${p.photo ? `<img class="pm-photo" src="${esc(p.photo)}" alt="">` : ''}
       <div class="pm-title">
         <h2 id="pm-name">${esc(p.fullName || p.name)}</h2>
-        <div class="pm-facts">${facts.map((f) => `<span>${esc(f)}</span>`).join('')}</div>
+        <div class="pm-facts">${facts.map((f) => `<span>${f}</span>`).join('')}</div>
         ${p.news ? `<div class="pm-news">${esc(p.news)}</div>` : ''}
       </div>
       ${closeBtn()}

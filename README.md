@@ -2,7 +2,7 @@
 
 A minimal site for learning and following the Premier League.
 
-- **Squads**: pick one club, or two side by side. Each player shows shirt number, name, position and nationality. Click a player to see:
+- **Squads**: pick one club, or two side by side. Each club shows its table position and record (points, played, W/D/L, goal difference, last five results). Players are listed by position, most starts first, with a flag for their nationality. Click a player to see:
   - their season stats, each ranked against every other player in the league
   - a match-by-match table with minutes, goals, assists and a rating for every game
   - the clubs they have played for
@@ -69,4 +69,6 @@ lib/providers/demo.js        generated sample season
 lib/providers/fpl.js         live data from FPL (+ football-data.org table)
 lib/providers/apiFootball.js live data from API-Football
 public/                      the front end (plain HTML, CSS, JS)
+public/flags/                flag images from flag-icons (MIT licence)
+lib/countries.js             country name → flag code
 ```

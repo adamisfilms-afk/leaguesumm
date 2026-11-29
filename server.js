@@ -8,6 +8,7 @@ const { STAT_DEFS, MATCH, currentSeason, seasonLabel } = require('./lib/stats');
 const DemoProvider = require('./lib/providers/demo');
 const ApiFootballProvider = require('./lib/providers/apiFootball');
 const FplProvider = require('./lib/providers/fpl');
+const { flagCode } = require('./lib/countries');
 
 // Load a .env file if there is one (KEY=value per line), without a dependency.
 try {
@@ -48,6 +49,8 @@ function send(res, status, body, type = 'application/json; charset=utf-8') {
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
+const withFlag = (p) => ({ ...p, flag: flagCode(p.nationality) });
+
 const routes = [
   [
     /^\/api\/meta$/,
@@ -62,8 +65,8 @@ const routes = [
     }),
   ],
   [/^\/api\/teams$/, () => provider.getTeams()],
-  [/^\/api\/teams\/(\d+)\/squad$/, (m) => provider.getSquad(m[1])],
-  [/^\/api\/players\/(\d+)$/, (m, q) => provider.getPlayer(m[1], q.get('team'))],
+  [/^\/api\/teams\/(\d+)\/squad$/, async (m) => (await provider.getSquad(m[1])).map(withFlag)],
+  [/^\/api\/players\/(\d+)$/, async (m, q) => withFlag(await provider.getPlayer(m[1], q.get('team')))],
   [/^\/api\/standings$/, () => provider.getStandings()],
   [/^\/api\/fixtures$/, () => provider.getFixtures()],
 ];
