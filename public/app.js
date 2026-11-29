@@ -161,6 +161,7 @@ function teamSummaryHtml(r) {
 
 function squadHtml(squad, teamId) {
   if (!squad.length) return '<div class="loading">No squad listed for this club yet.</div>';
+  const hasNums = squad.some((p) => p.number != null);
   const groups = POS_ORDER.map((pos) => [pos, squad.filter((p) => p.position === pos)]);
   const other = squad.filter((p) => !POS_ORDER.includes(p.position));
   if (other.length) groups.push(['Other', other]);
@@ -175,7 +176,7 @@ function squadHtml(squad, teamId) {
           .map(
             (p) => `<button class="player" data-id="${p.id}" data-team="${teamId}">
               ${flagHtml(p)}
-              <span class="nm">${p.number != null ? `<span class="no">${p.number}</span>` : ''}${esc(p.name)}</span>
+              <span class="nm">${hasNums ? `<span class="no">${p.number ?? ''}</span>` : ''}${esc(p.name)}</span>
               <span class="st">${p.starts ?? '–'}</span>
             </button>`
           )

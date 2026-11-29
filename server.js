@@ -9,6 +9,7 @@ const DemoProvider = require('./lib/providers/demo');
 const ApiFootballProvider = require('./lib/providers/apiFootball');
 const FplProvider = require('./lib/providers/fpl');
 const { flagCode } = require('./lib/countries');
+const ShirtNumbers = require('./lib/shirtNumbers');
 
 // Load a .env file if there is one (KEY=value per line), without a dependency.
 try {
@@ -51,6 +52,31 @@ function send(res, status, body, type = 'application/json; charset=utf-8') {
 
 const withFlag = (p) => ({ ...p, flag: flagCode(p.nationality) });
 
+// Fills in shirt numbers the data source doesn't have (FPL has none).
+const shirtNumbers = new ShirtNumbers({
+  cache,
+  file: path.join(__dirname, 'shirt-numbers.json'),
+  useTheSportsDb: process.env.THESPORTSDB !== 'off',
+  theSportsDbKey: process.env.THESPORTSDB_KEY || '123',
+});
+
+async function squadFor(teamId) {
+  const [squad, teams] = await Promise.all([provider.getSquad(teamId), provider.getTeams()]);
+  const team = teams.find((t) => String(t.id) === String(teamId));
+  return (await shirtNumbers.apply(team?.name, squad)).map(withFlag);
+}
+
+async function playerFor(id, teamParam) {
+  const p = await provider.getPlayer(id, teamParam);
+  const teamId = p.team?.id ?? teamParam;
+  if (p.number == null && teamId) {
+    const squad = await squadFor(teamId).catch(() => []);
+    const me = squad.find((x) => String(x.id) === String(id));
+    if (me) p.number = me.number;
+  }
+  return withFlag(p);
+}
+
 const routes = [
   [
     /^\/api\/meta$/,
@@ -65,8 +91,8 @@ const routes = [
     }),
   ],
   [/^\/api\/teams$/, () => provider.getTeams()],
-  [/^\/api\/teams\/(\d+)\/squad$/, async (m) => (await provider.getSquad(m[1])).map(withFlag)],
-  [/^\/api\/players\/(\d+)$/, async (m, q) => withFlag(await provider.getPlayer(m[1], q.get('team')))],
+  [/^\/api\/teams\/(\d+)\/squad$/, (m) => squadFor(m[1])],
+  [/^\/api\/players\/(\d+)$/, (m, q) => playerFor(m[1], q.get('team'))],
   [/^\/api\/standings$/, () => provider.getStandings()],
   [/^\/api\/fixtures$/, () => provider.getFixtures()],
 ];

@@ -35,7 +35,7 @@ Choose the source with `DATA_SOURCE` in a `.env` file next to `server.js`:
 
 Covers squads, positions, nationality, age and this season's stats, including expected goals and defensive stats. Every stat is ranked against the whole league. It also has the match-by-match log, past Premier League seasons, fixtures and the table, which is worked out from results.
 
-FPL has no shirt numbers, shots, passes, previous clubs or 0–10 match ratings. The match log uses **BPS** (FPL's bonus points system, which scores each player's whole performance in a match) as the rating.
+FPL has no shots, passes, previous clubs or 0–10 match ratings, and no shirt numbers (see below). The match log uses **BPS** (FPL's bonus points system, which scores each player's whole performance in a match) as the rating.
 
 **Optional: official table.** The table worked out from results is wrong only when a club has a points deduction. For the official one, get a free key at https://www.football-data.org/client/register and add it to `.env`:
 
@@ -46,6 +46,28 @@ FOOTBALL_DATA_KEY=your-key-here
 If that request ever fails, the site falls back to the table worked out from results.
 
 FPL data is cached for 5–15 minutes, so stats update shortly after each match.
+
+### Shirt numbers
+
+FPL doesn't provide shirt numbers, so the site fills them in from two places:
+
+1. **[TheSportsDB](https://www.thesportsdb.com/)**, a crowd-edited sports database. Each club's numbers are fetched once a day. A number is used only when TheSportsDB's player matches the FPL player by date of birth or by name at the same club. It's dropped if it clashes with a teammate's number.
+   - **Free key (the default):** returns only the first 10 players of each club alphabetically, so expect roughly a third of each squad to have numbers.
+   - **Paid key:** returns full squads. To use one, add `THESPORTSDB_KEY=your-key` to `.env`.
+2. **`shirt-numbers.json`** in the project folder, for anything missing or wrong. Numbers here always win, and edits show up on the next page load without a restart:
+
+   ```json
+   {
+     "Arsenal": { "Bukayo Saka": 7, "Declan Rice": 41 },
+     "Liverpool": { "Virgil": 4 }
+   }
+   ```
+
+   Use the club and player names exactly as the site shows them.
+
+TheSportsDB rate-limits quickly, so the first visit to each club can take a few seconds longer. After that the numbers are cached for a day. To turn it off and use only your file, set `THESPORTSDB=off` in `.env`.
+
+Other free sources were checked and don't work: football-data.org's free plan has no shirt numbers, Wikidata records very few, and the Premier League website's data feed only accepts requests from its own site.
 
 ### API-Football
 
@@ -71,4 +93,5 @@ lib/providers/apiFootball.js live data from API-Football
 public/                      the front end (plain HTML, CSS, JS)
 public/flags/                flag images from flag-icons (MIT licence)
 lib/countries.js             country name → flag code
+lib/shirtNumbers.js          shirt numbers from TheSportsDB + shirt-numbers.json
 ```
